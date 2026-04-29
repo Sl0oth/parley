@@ -1,0 +1,20 @@
+{
+  "key.categories.parley": "Parley",
+  "key.parley.toggle": "Toggle Parley",
+  "key.parley.clear_cache": "Clear Translation Cache",
+
+  "parley.config.title": "Parley — Chat Translator",
+
+  "parley.indicator.globe": "[🌐 %s]",
+  "parley.indicator.bracket": "[%s→%s]",
+  "parley.indicator.minimal": "(%s)",
+
+  "parley.status.enabled": "§a[Parley] Translation enabled.",
+  "parley.status.disabled": "§c[Parley] Translation disabled.",
+  "parley.status.ratelimited": "§c[Parley] Rate limited. Pausing for %ss.",
+  "parley.status.cache_cleared": "§7[Parley] Cache cleared.",
+
+  "parley.player.always": "§b[Parley] Always translating §e%s§b.",
+  "parley.player.never": "§b[Parley] Ignoring translations from §e%s§b.",
+  "parley.player.default": "§b[Parley] Reset translation for §e%s§b."
+}
