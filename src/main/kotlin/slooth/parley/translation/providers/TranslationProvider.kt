@@ -13,4 +13,7 @@ interface TranslationProvider {
         val detectedSourceLang: String,
         val confidence: Float? = null
     )
+
+    /** The remote service asked us to slow down. */
+    class RateLimitException(message: String = "Translation provider rate limited the request") : Exception(message)
 }

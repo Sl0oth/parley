@@ -3,7 +3,7 @@
 	"id": "parley",
 	"version": "${version}",
 	"name": "Parley",
-	"description": "Real-time chat translation. Detects and translates foreign messages inline, keeping the original visible.",
+	"description": "Real-time client-side chat translation that keeps the original message visible.",
 	"authors": ["Slooth"],
 	"contact": {
 		"homepage": "https://modrinth.com/mod/parley",

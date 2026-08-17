@@ -2,19 +2,18 @@ package slooth.parley.translation
 
 object LanguageUtil {
 
-    fun isLikelyLatin(text: String): Boolean {
-        if (text.isBlank()) return true
-        val stripped = stripMinecraftFormatting(text).trim()
-        if (stripped.isEmpty()) return true
-        val latinCount = stripped.count { c ->
-            Character.UnicodeBlock.of(c).let { block ->
-                block == Character.UnicodeBlock.BASIC_LATIN ||
-                block == Character.UnicodeBlock.LATIN_1_SUPPLEMENT ||
-                block == Character.UnicodeBlock.LATIN_EXTENDED_A ||
-                block == Character.UnicodeBlock.LATIN_EXTENDED_B
-            }
-        }
-        return (latinCount.toFloat() / stripped.length) > 0.80f
+    /** Remove chat control characters while preserving normal Unicode text and spacing. */
+    fun cleanForTranslation(text: String): String =
+        stripMinecraftFormatting(text)
+            .replace(Regex("[\\u0000-\\u001F&&[^\\n\\t]]"), "")
+            .replace(Regex("[\\n\\t]+"), " ")
+            .trim()
+
+    /** Emoji, numbers, punctuation, and links do not benefit from language translation. */
+    fun isNonLanguageMessage(text: String): Boolean {
+        val clean = cleanForTranslation(text)
+        return clean.isEmpty() || clean.startsWith("http://", true) || clean.startsWith("https://", true) ||
+            clean.none { Character.isLetter(it) }
     }
 
     fun hasNonLatinScript(text: String): Boolean {
@@ -34,7 +33,7 @@ object LanguageUtil {
     }
 
     fun stripMinecraftFormatting(text: String): String =
-        text.replace(Regex("§[0-9a-fk-or]"), "")
+        text.replace(Regex("(?i)§[0-9a-fk-or]"), "")
 
     fun getScriptHint(text: String): String {
         return when {
