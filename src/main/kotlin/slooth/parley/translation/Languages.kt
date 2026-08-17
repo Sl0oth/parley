@@ -122,6 +122,10 @@ object Languages {
     fun nameOf(code: String): String =
         ALL.firstOrNull { it.first.equals(code, ignoreCase = true) }?.second ?: code
 
+    /** Return the canonical supported code, or null when a provider cannot be asked for it. */
+    fun canonicalCode(code: String): String? =
+        ALL.firstOrNull { it.first.equals(code.trim(), ignoreCase = true) }?.first
+
     /** Search by code or name fragment. Empty query returns the full list. */
     fun search(query: String): List<Pair<String, String>> {
         val q = query.trim().lowercase()

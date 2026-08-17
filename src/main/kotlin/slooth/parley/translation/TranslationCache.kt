@@ -1,26 +1,40 @@
 package slooth.parley.translation
 
 import slooth.parley.translation.providers.TranslationProvider
-import java.util.Collections
+class TranslationCache(maxSize: Int = 200) {
 
-class TranslationCache(private val maxSize: Int = 200) {
+    private data class CacheKey(
+        val provider: String,
+        val targetLanguage: String,
+        val text: String
+    )
 
-    private val cache: MutableMap<String, TranslationProvider.TranslationResult> =
-        Collections.synchronizedMap(
-            object : LinkedHashMap<String, TranslationProvider.TranslationResult>(16, 0.75f, true) {
-                override fun removeEldestEntry(
-                    eldest: Map.Entry<String, TranslationProvider.TranslationResult>
-                ) = size > maxSize
-            }
-        )
-
-    fun get(text: String, targetLang: String): TranslationProvider.TranslationResult? =
-        cache["$targetLang:${text.take(100)}"]
-
-    fun put(text: String, targetLang: String, result: TranslationProvider.TranslationResult) {
-        cache["$targetLang:${text.take(100)}"] = result
+    private var maxSize = maxSize.coerceIn(MIN_SIZE, MAX_SIZE)
+    private val cache = object : LinkedHashMap<CacheKey, TranslationProvider.TranslationResult>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<CacheKey, TranslationProvider.TranslationResult>) =
+            size > this@TranslationCache.maxSize
     }
 
-    fun clear() = cache.clear()
-    fun size() = cache.size
+    @Synchronized
+    fun get(provider: String, text: String, targetLang: String): TranslationProvider.TranslationResult? =
+        cache[CacheKey(provider, targetLang.lowercase(), text)]
+
+    @Synchronized
+    fun put(provider: String, text: String, targetLang: String, result: TranslationProvider.TranslationResult) {
+        cache[CacheKey(provider, targetLang.lowercase(), text)] = result
+    }
+
+    @Synchronized
+    fun setMaxSize(value: Int) {
+        maxSize = value.coerceIn(MIN_SIZE, MAX_SIZE)
+        while (cache.size > maxSize) cache.entries.iterator().run { next(); remove() }
+    }
+
+    @Synchronized fun clear() = cache.clear()
+    @Synchronized fun size() = cache.size
+
+    private companion object {
+        const val MIN_SIZE = 1
+        const val MAX_SIZE = 10_000
+    }
 }

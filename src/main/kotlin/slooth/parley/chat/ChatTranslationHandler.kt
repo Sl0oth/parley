@@ -11,64 +11,74 @@ object ChatTranslationHandler {
 
     // Suppress duplicate rate-limit warnings within one cooldown window
     private var lastRateLimitWarnTime = 0L
+    private var lastConfigurationWarnTime = 0L
 
     fun register() {
-        ClientReceiveMessageEvents.CHAT.register { message, _, sender, _, _ ->
-            if (!ParleyConfig.instance.enabled) return@register
-            if (!ParleyConfig.instance.translatePlayerChat) return@register
+        ClientReceiveMessageEvents.ALLOW_CHAT.register { decoratedMessage, signedMessage, sender, chatType, _ ->
+            if (!ParleyConfig.instance.enabled || !ParleyConfig.instance.translatePlayerChat) return@register true
 
             val playerName = sender?.name ?: ""
-            handleMessage(message.string, playerName)
+            // signedContent is the actual message typed by the player. Passing the decorated
+            // chat line made language detection see ranks, usernames, and server formatting.
+            val rawText = signedMessage?.signedContent() ?: decoratedMessage.string
+            val decoratedContent = signedMessage?.decoratedContent() ?: Component.literal(rawText)
+            !queueMessage(
+                decoratedMessage,
+                rawText,
+                playerName,
+                translatedMessage = { result ->
+                    TranslationRenderer.translatedPlayerMessage(chatType, decoratedContent, rawText, result)
+                }
+            )
         }
 
-        ClientReceiveMessageEvents.GAME.register { message, overlay ->
-            if (overlay) return@register
-            if (!ParleyConfig.instance.enabled) return@register
-            if (!ParleyConfig.instance.translateSystemMessages) return@register
+        ClientReceiveMessageEvents.ALLOW_GAME.register { message, _ ->
+            if (!ParleyConfig.instance.enabled || !ParleyConfig.instance.translateSystemMessages) return@register true
 
-            handleMessage(message.string, "")
+            // Include overlays/action-bar messages as well: this toggle is intentionally all server text.
+            !queueMessage(message, message.string, "")
         }
     }
 
-    private fun handleMessage(rawText: String, playerName: String) {
+    /** @return true when Minecraft should defer its own rendering of [original]. */
+    private fun queueMessage(
+        original: Component,
+        rawText: String,
+        playerName: String,
+        translatedMessage: ((slooth.parley.translation.providers.TranslationProvider.TranslationResult) -> Component)? = null
+    ): Boolean {
         val cfg = ParleyConfig.instance
-        val cleanText = LanguageUtil.stripMinecraftFormatting(rawText).trim()
+        val cleanText = LanguageUtil.cleanForTranslation(rawText)
+        if (cleanText.isEmpty() || cleanText.startsWith("/")) return false
 
-        if (cleanText.length < cfg.minMessageLength) return
-        if (cleanText.startsWith("/")) return
+        val override = if (playerName.isNotEmpty()) PlayerTranslateMemory.getOverride(playerName)
+        else PlayerTranslateMemory.PlayerOverride.DEFAULT
+        if (override == PlayerTranslateMemory.PlayerOverride.NEVER) return false
 
-        if (playerName.isNotEmpty()) {
-            val override = PlayerTranslateMemory.getOverride(playerName)
-            if (override == PlayerTranslateMemory.PlayerOverride.NEVER) return
+        val localPlayer = Minecraft.getInstance().player?.gameProfile?.name
+        if (playerName.isNotEmpty() && playerName.equals(localPlayer, ignoreCase = true)) return false
 
-            val skipHeuristic = override == PlayerTranslateMemory.PlayerOverride.ALWAYS
+        // ALWAYS is a genuine override: it also bypasses the usual short-message filter.
+        if (override != PlayerTranslateMemory.PlayerOverride.ALWAYS && cleanText.length < cfg.minMessageLength) return false
+        if (override != PlayerTranslateMemory.PlayerOverride.ALWAYS && cfg.useHeuristicPrefilter &&
+            LanguageUtil.isNonLanguageMessage(cleanText)) return false
 
-            if (!skipHeuristic && cfg.useHeuristicPrefilter) {
-                val latinTargets = setOf("en", "es", "fr", "de", "it", "pt", "nl", "pl", "sv", "da", "fi", "no")
-                if (cfg.targetLanguage.lowercase() in latinTargets && LanguageUtil.isLikelyLatin(cleanText)) {
-                    return
-                }
+        if (!isEnabledOnCurrentServer(cfg)) return false
+
+        TranslationManager.configurationProblem()?.let { problem ->
+            val now = System.currentTimeMillis()
+            if (now - lastConfigurationWarnTime > CONFIGURATION_WARN_COOLDOWN_MS) {
+                lastConfigurationWarnTime = now
+                Minecraft.getInstance().gui.getChat().addClientSystemMessage(Component.literal("§c[Parley] $problem"))
             }
-        } else {
-            if (cfg.useHeuristicPrefilter) {
-                val latinTargets = setOf("en", "es", "fr", "de", "it", "pt", "nl", "pl")
-                if (cfg.targetLanguage.lowercase() in latinTargets && LanguageUtil.isLikelyLatin(cleanText)) {
-                    return
-                }
-            }
+            return false
         }
 
-        val currentServer = Minecraft.getInstance().getCurrentServer()?.ip ?: ""
-        if (currentServer.isNotEmpty()) {
-            if (cfg.disabledServers.any { currentServer.contains(it, ignoreCase = true) }) return
-            if (!cfg.enabledOnAllServers &&
-                cfg.enabledServers.none { currentServer.contains(it, ignoreCase = true) }) return
-        }
-
-        TranslationManager.translate(
+        val id = OrderedTranslationQueue.enqueue(original, rawText, playerName, translatedMessage) ?: return false
+        val accepted = TranslationManager.translate(
             rawText = cleanText,
             onResult = { result ->
-                TranslationRenderer.injectTranslation(result)
+                OrderedTranslationQueue.complete(id, result)
             },
             onRateLimited = {
                 val now = System.currentTimeMillis()
@@ -77,7 +87,24 @@ object ChatTranslationHandler {
                     val warn = Component.literal("§c[Parley] Rate limited. Pausing translations for ${cfg.rateLimitCooldownMs / 1000}s.")
                     Minecraft.getInstance().gui.getChat().addClientSystemMessage(warn)
                 }
-            }
+            },
+            onUntranslated = { OrderedTranslationQueue.complete(id, null) }
         )
+        if (!accepted) OrderedTranslationQueue.cancel(id)
+        return accepted
     }
+
+    private fun isEnabledOnCurrentServer(cfg: ParleyConfig): Boolean {
+        val currentServer = Minecraft.getInstance().getCurrentServer()?.ip?.lowercase()
+        if (currentServer == null) return cfg.enabledOnAllServers
+
+        fun matches(entries: List<String>) = entries.any { entry ->
+            currentServer == entry || currentServer.startsWith("$entry:")
+        }
+
+        if (matches(cfg.disabledServers)) return false
+        return cfg.enabledOnAllServers || matches(cfg.enabledServers)
+    }
+
+    private const val CONFIGURATION_WARN_COOLDOWN_MS = 30_000L
 }

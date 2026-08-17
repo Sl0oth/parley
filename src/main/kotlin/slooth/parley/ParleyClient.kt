@@ -1,6 +1,7 @@
 package slooth.parley
 
 import slooth.parley.chat.ChatTranslationHandler
+import slooth.parley.chat.OutgoingTranslationHandler
 import slooth.parley.chat.PlayerTranslateMemory
 import slooth.parley.command.ParleyCommand
 import slooth.parley.config.ParleyConfig
@@ -28,6 +29,7 @@ class ParleyClient : ClientModInitializer {
         PlayerTranslateMemory.load()
 
         ChatTranslationHandler.register()
+        OutgoingTranslationHandler.register()
         ParleyCommand.register()
 
         toggleKey = KeyMappingHelper.registerKeyMapping(

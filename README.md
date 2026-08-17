@@ -1,104 +1,127 @@
-# Parley — Real-time Chat Translator
+# Parley
 
-Parley is a client-side Fabric mod that translates incoming chat messages on the fly, so you can play with people who don't share your language. The original message stays untouched and the translation appears on a second line below it, prefixed with a small badge showing the detected source language.
+Parley is a client-side Fabric chat translator for Minecraft 26.1.2. It lets you read a server in your own language and write replies in another one without asking the server to install anything.
 
+Incoming translations replace the visible message with a single line instead of adding a second chat line:
+
+```text
+[🌐 ES] ⚲ [Usu] PlayerName: Do you want to be my friend?
 ```
-<Player> こんにちは！みんな元気？
-  [🌐 JA] Hello! Is everyone doing well?
-```
 
-- **Client-side only** — works on any server without server-side install.
-- **Google Translate by default** — no API key required.
-- **DeepL & LibreTranslate** also supported (optional API keys).
-- **Per-player overrides** — force-translate or ignore specific players forever.
-- **Smart pre-filter** — skips obviously already-Latin-script messages before any API call so it doesn't burn requests on `lol` or `gg`.
-- **Full Cloth Config + ModMenu integration** with a searchable language dropdown and themed tabs.
+The globe shows the detected source language. Parley keeps the server-provided chat decoration—such as ranks, prefixes, and player-name colours—while replacing the message text. If a translation cannot be returned quickly, the original message is shown unchanged so chat is never lost.
 
-## Requirements
+## What it does
 
-| Mod | Required? |
+- Translates incoming player chat into your selected reading language.
+- Optionally translates server text too: broadcasts, `/tellraw`, death messages, and action-bar text.
+- Uses one ordered replacement line per translated message, so chat does not fill with delayed duplicate translations.
+- Keeps server chat formatting where the server provides it.
+- Lets you translate outgoing messages by starting them with a prefix. Only the translated version is sent to the server.
+- Supports Google Translate by default, plus DeepL and LibreTranslate.
+- Provides per-player `ALWAYS` / `NEVER` overrides, per-server enablement, caching, sensible rate limiting, and a Mod Menu settings screen.
+
+Parley is entirely client-side. Other players do not need the mod and the server does not need to know it is installed.
+
+## Install
+
+1. Install Fabric for Minecraft **26.1.2** and Java **25**.
+2. Put the Parley jar in your Minecraft `mods` folder.
+3. Install the required dependencies below.
+4. Launch the game, then use Mod Menu → Parley or `/parley` to configure it.
+
+| Dependency | Required |
 | --- | --- |
-| [Fabric API](https://modrinth.com/mod/fabric-api) | yes |
-| [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) | yes |
-| [Cloth Config](https://modrinth.com/mod/cloth-config) | recommended (settings GUI) |
-| [Mod Menu](https://modrinth.com/mod/modmenu) | recommended (button into the GUI) |
+| [Fabric API](https://modrinth.com/mod/fabric-api) | Yes |
+| [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) | Yes |
+| [Cloth Config](https://modrinth.com/mod/cloth-config) | Recommended for the settings screen |
+| [Mod Menu](https://modrinth.com/mod/modmenu) | Recommended for easy settings access |
 
-Without Cloth Config the mod still works fully — every setting is reachable through `/parley` commands. The ModMenu button will open a vanilla fallback screen with a download link.
+Without Cloth Config, every setting remains available through commands.
+
+## Quick setup: read Spanish, write Spanish
+
+```mcfunction
+/parley lang en
+/parley players on
+/parley system on
+/parley outgoing es
+```
+
+Now use the outgoing prefix (default `>`):
+
+```text
+> Hello everyone, can I join?
+```
+
+Parley sends only the Spanish translation. The `>` itself is never sent.
 
 ## Commands
 
-All commands are client-side. They run instantly without contacting the server.
+All Parley commands are client-side; they do not get sent to the server.
 
-| Command | What it does |
+| Command | Description |
 | --- | --- |
-| `/parley` | Show current status — enabled/disabled, provider, target language, cache size. |
-| `/parley toggle` | Toggle translation on/off. |
-| `/parley lang <code>` | Set the target language. Use a code from `/parley languages`. |
-| `/parley languages [filter]` | List every supported language code with its English name. Optional filter by code or name fragment (e.g. `/parley languages span`). |
-| `/parley provider <name>` | Switch translator. `google`, `deepl`, or `libre`. |
-| `/parley player <name>` | Cycle override for a player: DEFAULT → ALWAYS → NEVER → DEFAULT. |
-| `/parley cache clear` | Wipe the translation cache. |
-| `/parley test` | Verify the configured provider is reachable by translating "Hello, world!". |
-| `/parley translate <text>` | Translate `<text>` and **send the translation as a chat message** so the people you're playing with see it in their language. |
+| `/parley` | Show current status and core settings. |
+| `/parley toggle` | Turn all translation on or off. |
+| `/parley lang <code>` | Set the language you read, e.g. `en`, `es`, `ja`. |
+| `/parley languages [filter]` | List language codes, optionally filtered by name. |
+| `/parley players [on\|off\|status]` | Control automatic translation of other players' chat. |
+| `/parley system [on\|off\|status]` | Control server/broadcast/action-bar translation. |
+| `/parley prefix [value\|off]` | Show, change, or disable the outgoing prefix. Default: `>`. |
+| `/parley outgoing [code\|same]` | Set the language used by the outgoing prefix. `same` follows `/parley lang`. |
+| `/parley translate <text>` | Translate text and send only the result to chat. |
+| `/parley provider <google\|deepl\|libre>` | Choose a translation provider. |
+| `/parley test` | Check whether the selected provider is reachable. |
+| `/parley player <name>` | Cycle that player through `DEFAULT`, `ALWAYS`, and `NEVER`. |
+| `/parley server [on\|off]` | Enable or disable Parley for the current server only. |
+| `/parley cache clear` | Clear cached translations. |
 
-### Examples
+## Settings
 
-```
-/parley lang es                    → translate everything into Spanish
-/parley languages chinese          → 2 results: zh, zh-TW
-/parley provider deepl             → switch to DeepL
-/parley translate Hey, where are you?
-                                   → sends "Hola, ¿dónde estás?" to chat
-/parley player Steve               → always translate Steve's messages
-```
+The Mod Menu screen includes:
 
-## Settings GUI
+- Reading language, player-chat toggle, system-message toggle, and minimum message length.
+- Outgoing prefix and outgoing language.
+- Google, DeepL, and LibreTranslate provider settings.
+- Globe/badge style, translation colour, and optional confidence display.
+- Cache, timeout, queue, and per-server settings.
 
-If Cloth Config is installed, ModMenu's settings button opens a four-tab screen:
+Settings are stored locally in `config/parley.json`. Per-player choices are stored in `config/parley-players.json`.
 
-- **General** — enable, target language dropdown, what to translate, length filter, heuristic skip.
-- **Provider** — pick Google / DeepL / LibreTranslate, enter keys.
-- **Display** — original-message style (inline / append / replace), badge style ([🌐 JA] / [JA→EN] / (JA)), confidence score, colors.
-- **Advanced** — cache size, request timeout, queue size, per-server enable/disable lists.
-
-Saving the screen automatically clears the cache so style and target-language changes take effect immediately.
-
-## Translation providers
+## Providers
 
 | Provider | API key | Notes |
 | --- | --- | --- |
-| **Google Translate** *(default)* | none | Uses the same free public endpoint as `translate.google.com`. Best language coverage. May rate-limit on heavy use. |
-| **DeepL** | required | Highest translation quality. Free tier: 500k chars/month. Free keys end in `:fx` — Parley auto-routes to the free or paid endpoint. |
-| **LibreTranslate** | optional | Open source. Use a public instance or self-host (`docker run -ti --rm -p 5000:5000 libretranslate/libretranslate`). Returns a confidence score. |
+| **Google Translate** | Optional | Default. Works without a key through a compatibility endpoint; use a Google Cloud key for the official API. |
+| **DeepL** | Required | High-quality option with a DeepL API key. Free keys ending in `:fx` use the free endpoint automatically. |
+| **LibreTranslate** | Optional | Open-source option. You can use a compatible public instance or self-host one. |
 
-## How the per-player override works
+Google supports Parley's full language list. DeepL supports fewer target languages; Parley warns you before a request when a selected DeepL target is unsupported.
 
-Run `/parley player <name>` to cycle through three states for that player:
+## Translation accuracy and limits
 
-- `DEFAULT` — normal behavior; heuristic decides whether to translate.
-- `ALWAYS` — always translate, even if the heuristic says it looks Latin.
-- `NEVER` — never translate this player.
+Translation is helpful, not perfect. Automatic language detection and machine translation can be wrong, especially for very short messages, slang, spelling mistakes, names, memes, mixed languages, or server-specific terms. Treat translations as a best-effort reading aid—not as authoritative wording for moderation, trades, rules, safety instructions, or anything important.
 
-State is saved per-installation in `config/parley-players.json` and persists across sessions.
+Parley deliberately skips obvious non-language noise such as emoji-only, number-only, punctuation-only, and link-only messages. It also waits briefly so translated messages are released in their original order. During a provider outage, rate limit, or slow connection, the original message is shown instead of being dropped.
 
-## Files written by Parley
+Servers with unusual custom chat systems may control their own components differently. Parley preserves normal server-provided formatting where available, but no client mod can guarantee an exact visual match for every custom server chat implementation.
 
-- `config/parley.json` — main settings (Gson, pretty-printed).
-- `config/parley-players.json` — per-player override map.
+## Privacy
 
-Both live next to other Fabric mod configs and can be edited by hand.
+Incoming message text that Parley translates is sent directly from your game client to the provider you select. Parley does not run its own translation server and does not collect analytics. API keys stay in your local config; never share `parley.json` if it contains a key.
 
-## Building from source
+Review the privacy policy and terms of whichever translation provider you choose before using it.
+
+## Build from source
 
 ```sh
-git clone <this repo>
+git clone https://github.com/Sl0oth/parley.git
 cd parley
 ./gradlew build
-# jar appears in build/libs/
 ```
 
-Targets Minecraft 1.21+ (snapshot 26.1.2 in this branch), Java 25, Fabric Loader 0.18+.
+The remapped jar is created in `build/libs/`.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+[MIT](LICENSE)

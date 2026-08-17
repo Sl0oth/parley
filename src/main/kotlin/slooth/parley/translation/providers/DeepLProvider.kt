@@ -19,16 +19,15 @@ class DeepLProvider(
     else
         "https://api.deepl.com/v2"
 
-    private val client = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofMillis(timeoutMs.toLong()))
-        .build()
+    private val client = HTTP_CLIENT
     private val gson = Gson()
 
     override suspend fun translate(text: String, targetLang: String, sourceLang: String): TranslationProvider.TranslationResult? {
-        // DeepL uses uppercase lang codes; omit source_lang for auto-detect
+        val deepLTarget = targetCode(targetLang) ?: return null
+        // DeepL uses provider-specific uppercase codes; omit source_lang for auto-detect.
         val params = buildString {
-            append("text=${java.net.URLEncoder.encode(text.take(500), "UTF-8")}")
-            append("&target_lang=${targetLang.uppercase()}")
+            append("text=${java.net.URLEncoder.encode(text, "UTF-8")}")
+            append("&target_lang=$deepLTarget")
         }
 
         return try {
@@ -41,6 +40,7 @@ class DeepLProvider(
                 .build()
 
             val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+            if (response.statusCode() == 429) throw TranslationProvider.RateLimitException()
             if (response.statusCode() != 200) return null
 
             val json = gson.fromJson(response.body(), JsonObject::class.java)
@@ -49,6 +49,25 @@ class DeepLProvider(
             val detected = translationObj.get("detected_source_language")?.asString?.lowercase() ?: "?"
 
             TranslationProvider.TranslationResult(translated, detected)
-        } catch (e: Exception) { null }
+        } catch (e: TranslationProvider.RateLimitException) { throw e }
+        catch (_: Exception) { null }
     }
+
+    companion object {
+        val HTTP_CLIENT: HttpClient = HttpClient.newBuilder().build()
+
+        val TARGET_CODES = mapOf(
+            "ar" to "AR", "bg" to "BG", "cs" to "CS", "da" to "DA", "de" to "DE",
+            "el" to "EL", "en" to "EN-US", "es" to "ES", "et" to "ET", "fi" to "FI",
+            "fr" to "FR", "hu" to "HU", "id" to "ID", "it" to "IT", "ja" to "JA",
+            "ko" to "KO", "lt" to "LT", "lv" to "LV", "nl" to "NL", "no" to "NB",
+            "pl" to "PL", "pt" to "PT-PT", "ro" to "RO", "ru" to "RU", "sk" to "SK",
+            "sl" to "SL", "sv" to "SV", "tr" to "TR", "uk" to "UK", "zh" to "ZH-HANS",
+            "zh-tw" to "ZH-HANT"
+        )
+
+        fun supportsTargetLanguage(code: String) = code.lowercase() in TARGET_CODES
+    }
+
+    private fun targetCode(code: String) = TARGET_CODES[code.lowercase()]
 }

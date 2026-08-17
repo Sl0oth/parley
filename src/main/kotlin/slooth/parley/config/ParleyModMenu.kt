@@ -84,6 +84,25 @@ class ParleyModMenu : ModMenuApi {
                 .build()
         )
         general.addEntry(
+            entryBuilder.startStrField(Component.literal("Outgoing Translation Prefix"), cfg.outgoingTranslatePrefix)
+                .setDefaultValue(">")
+                .setTooltip(Component.literal("Start a normal chat message with this prefix to translate and send it. Example: > hello. Leave blank to disable."))
+                .setSaveConsumer { cfg.outgoingTranslatePrefix = it.trim().take(8) }
+                .build()
+        )
+        general.addEntry(
+            entryBuilder.startStringDropdownMenu(
+                Component.literal("Outgoing Language"),
+                cfg.outgoingTargetLanguage.ifBlank { "same" },
+            )
+                .setDefaultValue("same")
+                .setSelections(listOf("same") + Languages.ALL.map { it.first })
+                .setSuggestionMode(false)
+                .setTooltip(Component.literal("Language sent by the prefix. 'same' uses Target Language. Use Spanish here while reading Spanish chat in English."))
+                .setSaveConsumer { cfg.outgoingTargetLanguage = if (it.equals("same", true)) "" else it.trim().lowercase() }
+                .build()
+        )
+        general.addEntry(
             entryBuilder.startIntSlider(Component.literal("Min Message Length"), cfg.minMessageLength, 1, 20)
                 .setDefaultValue(4)
                 .setTooltip(Component.literal("Skip messages shorter than this — avoids translating 'lol', 'ok', etc."))
@@ -98,9 +117,9 @@ class ParleyModMenu : ModMenuApi {
                 .build()
         )
         general.addEntry(
-            entryBuilder.startBooleanToggle(Component.literal("Use Heuristic Pre-filter"), cfg.useHeuristicPrefilter)
+            entryBuilder.startBooleanToggle(Component.literal("Skip Non-language Messages"), cfg.useHeuristicPrefilter)
                 .setDefaultValue(true)
-                .setTooltip(Component.literal("Quickly skip obviously Latin-script messages before hitting the API. Saves requests."))
+                .setTooltip(Component.literal("Skip emoji-only, number-only, and punctuation-only messages. Text in any language is still translated."))
                 .setSaveConsumer { cfg.useHeuristicPrefilter = it }
                 .build()
         )
@@ -123,7 +142,7 @@ class ParleyModMenu : ModMenuApi {
                     }
                 }
                 .setTooltip(Component.literal(
-                    "Google: free public endpoint, no key required.\n" +
+                    "Google: compatibility endpoint without a key, official Cloud API with one.\n" +
                     "DeepL: high quality, free tier (500k chars/month).\n" +
                     "LibreTranslate: open source, self-host or use a public instance."
                 ))
@@ -159,7 +178,7 @@ class ParleyModMenu : ModMenuApi {
         provider.addEntry(
             entryBuilder.startStrField(Component.literal("Google Translate API Key"), cfg.googleApiKey)
                 .setDefaultValue("")
-                .setTooltip(Component.literal("Optional. The default Google provider uses the free public endpoint and ignores this field."))
+                .setTooltip(Component.literal("Optional. Uses the official Google Cloud Translate API when set. Leave blank to use the compatibility endpoint."))
                 .setSaveConsumer { cfg.googleApiKey = it.trim() }
                 .build()
         )
@@ -167,28 +186,6 @@ class ParleyModMenu : ModMenuApi {
         // ── DISPLAY ──────────────────────────────────────────────────────────
         val display = builder.getOrCreateCategory(Component.literal("\u00a7dDisplay"))
 
-        display.addEntry(
-            entryBuilder.startEnumSelector(
-                Component.literal("Original Message Style"),
-                ParleyConfig.OriginalStyle::class.java,
-                cfg.originalStyle
-            )
-                .setDefaultValue(ParleyConfig.OriginalStyle.INLINE)
-                .setEnumNameProvider { e ->
-                    when (e as ParleyConfig.OriginalStyle) {
-                        ParleyConfig.OriginalStyle.INLINE -> Component.literal("Inline (two lines)")
-                        ParleyConfig.OriginalStyle.APPEND -> Component.literal("Append (one line)")
-                        ParleyConfig.OriginalStyle.REPLACE -> Component.literal("Replace original")
-                    }
-                }
-                .setTooltip(Component.literal(
-                    "Inline: original stays, translation appears on a second line below.\n" +
-                    "Append: single line — original then (translation) in gray.\n" +
-                    "Replace: only the translation is shown."
-                ))
-                .setSaveConsumer { cfg.originalStyle = it }
-                .build()
-        )
         display.addEntry(
             entryBuilder.startEnumSelector(
                 Component.literal("Indicator Style"),

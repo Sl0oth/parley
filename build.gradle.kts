@@ -34,6 +34,8 @@ dependencies {
 	compileOnly("me.shedaniel.cloth:cloth-config-fabric:${providers.gradleProperty("cloth_config_version").get()}")
 	// Optional: ModMenu for the mods list config button
 	compileOnly("com.terraformersmc:modmenu:${providers.gradleProperty("mod_menu_version").get()}")
+
+	testImplementation(kotlin("test"))
 }
 
 tasks.processResources {
@@ -70,6 +72,10 @@ tasks.jar {
 	from("LICENSE") {
 		rename { "${it}_${project.name}" }
 	}
+}
+
+tasks.test {
+	useJUnitPlatform()
 }
 
 // configure the maven publication

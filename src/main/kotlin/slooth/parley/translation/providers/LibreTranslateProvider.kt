@@ -14,14 +14,12 @@ class LibreTranslateProvider(
     private val timeoutMs: Int = 5000
 ) : TranslationProvider {
 
-    private val client = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofMillis(timeoutMs.toLong()))
-        .build()
+    private val client = HTTP_CLIENT
     private val gson = Gson()
 
     override suspend fun translate(text: String, targetLang: String, sourceLang: String): TranslationProvider.TranslationResult? {
         val body = JsonObject().apply {
-            addProperty("q", text.take(500))
+            addProperty("q", text)
             addProperty("source", sourceLang)
             addProperty("target", targetLang)
             addProperty("format", "text")
@@ -49,12 +47,14 @@ class LibreTranslateProvider(
 
                     TranslationProvider.TranslationResult(translated, detectedLang, confidence)
                 }
-                429 -> throw RateLimitException()
+                429 -> throw TranslationProvider.RateLimitException()
                 else -> null
             }
-        } catch (e: RateLimitException) { throw e }
+        } catch (e: TranslationProvider.RateLimitException) { throw e }
         catch (e: Exception) { null }
     }
 
-    class RateLimitException : Exception("Rate limited by LibreTranslate")
+    private companion object {
+        val HTTP_CLIENT: HttpClient = HttpClient.newBuilder().build()
+    }
 }

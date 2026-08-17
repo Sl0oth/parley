@@ -23,7 +23,7 @@ object PlayerTranslateMemory {
             val raw: Map<String, String> = gson.fromJson(file.readText(), type) ?: return
             overrides.clear()
             raw.forEach { (k, v) ->
-                try { overrides[k] = PlayerOverride.valueOf(v) } catch (_: Exception) {}
+                try { overrides[k.lowercase()] = PlayerOverride.valueOf(v) } catch (_: Exception) {}
             }
         } catch (_: Exception) {}
     }
@@ -34,11 +34,12 @@ object PlayerTranslateMemory {
     }
 
     fun getOverride(playerName: String): PlayerOverride =
-        overrides[playerName] ?: PlayerOverride.DEFAULT
+        overrides[playerName.lowercase()] ?: PlayerOverride.DEFAULT
 
     fun setOverride(playerName: String, override: PlayerOverride) {
-        if (override == PlayerOverride.DEFAULT) overrides.remove(playerName)
-        else overrides[playerName] = override
+        val key = playerName.lowercase()
+        if (override == PlayerOverride.DEFAULT) overrides.remove(key)
+        else overrides[key] = override
         save()
     }
 
